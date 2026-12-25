@@ -1,0 +1,81 @@
+name: Build and release OpenWF edition
+
+on:
+  push:
+    tags: ['openwf-v*']
+    branches: ['main']
+    paths:
+      - 'src/WfToolbox.App/WfToolbox.App.csproj'
+      - '.github/workflows/openwf-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: openwf-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'Pro332798/WfToolbox'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require an unpublished version
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const project = fs.readFileSync('src/WfToolbox.App/WfToolbox.App.csproj', 'utf8');
+            const version = project.match(/<Version>([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)<\/Version>/)?.[1];
+            if (!version) throw new Error('Expected a four-part OpenWF version');
+            const tag = `openwf-v${version}`;
+            if (context.ref.startsWith('refs/tags/') && context.ref !== `refs/tags/${tag}`)
+              throw new Error('Tag and project versions differ');
+            try {
+              await github.rest.repos.getReleaseByTag({...context.repo, tag});
+              throw new Error(`Release ${tag} already exists. Bump the project version before publishing.`);
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test
+        run: dotnet test WfToolbox.sln -c Release --nologo
+      - name: Publish standalone OpenWF build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [xml]$project = Get-Content src/WfToolbox.App/WfToolbox.App.csproj -Raw
+          $version = [string]$project.Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "openwf-v$version") { throw 'Tag and project versions differ' }
+          dotnet publish src/WfToolbox.App/WfToolbox.App.csproj -c Release -r win-x64 --self-contained true -o openwf_publish --nologo
+          if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
+          Copy-Item OPENWF-README.md,LICENSE,THIRD_PARTY_NOTICES.md openwf_publish/
+          Copy-Item openwf_publish/WfToolbox.exe openwf_publish/WfToolbox-OpenWF.exe
+          $zip = "WfToolbox-OpenWF-v$version-win-x64.zip"
+          ./scripts/package.ps1 openwf_publish $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content SHA256SUMS.txt -Encoding utf8NoBOM
+          "OPENWF_ZIP=$zip" >> $env:GITHUB_ENV
+          "OPENWF_TAG=openwf-v$version" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openwf-packages
+          path: |
+            ${{ env.OPENWF_ZIP }}
+            SHA256SUMS.txt
+      - name: Publish fork release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/openwf-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.OPENWF_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: WfToolbox OpenWF ${{ env.OPENWF_TAG }}
+          body: OpenWF 本地库存、精通和世界状态接入；保留原版市场功能。此包从本 fork 的发行页手动下载，应用自动提示新版。
+          files: |
+            ${{ env.OPENWF_ZIP }}
+            SHA256SUMS.txt
+          fail_on_unmatched_files: true
