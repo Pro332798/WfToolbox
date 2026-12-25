@@ -251,9 +251,40 @@ public sealed class LocalInventoryService : IDisposable
         }
     }
 
+    private int _openWfSyncing;
+
+    public async Task<bool> SyncOpenWfAsync()
+    {
+        if (!_settings.InventorySyncEnabled || Interlocked.Exchange(ref _openWfSyncing, 1) != 0) return false;
+        try
+        {
+            string json = await OpenWfDataSource.Shared.ReadInventoryAsync();
+            lock (_monitorLock)
+            {
+                if (!_settings.InventorySyncEnabled) return false;
+                ApplyInventoryJson(json, DateTime.UtcNow, "OpenWF 本地实时库存");
+                ClearPendingSync();
+            }
+            UpdateStatusText("已连接 OpenWF，每 10 秒自动同步；上次同步 " + DateTime.Now.ToString("HH:mm:ss"));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText(ex is InvalidOperationException or InvalidDataException ? ex.Message : "OpenWF 库存读取失败，请检查本地游戏与服务端。");
+            return false;
+        }
+        finally { Volatile.Write(ref _openWfSyncing, 0); }
+    }
+
     public void StartBackgroundMonitor()
     {
         if (!_settings.InventorySyncEnabled || _pollTimer != null) return;
+        if (_settings.UseOpenWf)
+        {
+            UpdateStatusText("正在连接 OpenWF 本地库存…");
+            _pollTimer = new System.Threading.Timer(_ => _ = SyncOpenWfAsync(), null, 0, 10000);
+            return;
+        }
         // 启动时若本机已有更新的 lastData.dat，直接静默读取一次（无需启动 Overwolf）
         var lastDataPath = ResolveLastDataPath();
         if (File.Exists(lastDataPath))
@@ -284,6 +315,7 @@ public sealed class LocalInventoryService : IDisposable
 
     public void ApplyAutoSyncSchedule(bool resetCountdown)
     {
+        if (_settings.UseOpenWf) { UpdateStatusText(_settings.InventorySyncEnabled ? "OpenWF 库存每 10 秒自动同步" : "库存同步已关闭"); return; }
         _nextAutoSyncUtc = DateTime.MaxValue;
         if (!_settings.InventorySyncEnabled)
         {
@@ -296,6 +328,12 @@ public sealed class LocalInventoryService : IDisposable
 
     public (bool Started, string Message) RequestManualSync()
     {
+        if (_settings.UseOpenWf)
+        {
+            if (!_settings.InventorySyncEnabled) return (false, "库存同步已关闭");
+            _ = SyncOpenWfAsync();
+            return (true, "正在读取 OpenWF 当前登录会话的库存…");
+        }
         lock (_monitorLock)
         {
             if (!_settings.InventorySyncEnabled) return (false, "库存同步已关闭");
@@ -433,6 +471,7 @@ public sealed class LocalInventoryService : IDisposable
 
     public bool ReloadLocalCacheNow(out string message)
     {
+        if (_settings.UseOpenWf) { _ = SyncOpenWfAsync(); message = "正在从 OpenWF 本地数据源重新同步"; return true; }
         var path = ResolveLastDataPath();
         if (!File.Exists(path))
         {
@@ -736,7 +775,7 @@ public sealed class LocalInventoryService : IDisposable
             SaveEncryptedCache();
         }
 
-        bool complete = live && _settings.SyncMarketTrades && next.HasUpgradeInventory == true &&
+        bool complete = !_settings.UseOpenWf && live && _settings.SyncMarketTrades && next.HasUpgradeInventory == true &&
             next.Platinum >= 0 && root.TryGetProperty("PremiumCredits", out var premium) &&
             premium.ValueKind == JsonValueKind.Number && premium.TryGetInt64(out _) &&
             root.TryGetProperty("MiscItems", out var misc) && misc.ValueKind == JsonValueKind.Array &&
@@ -1461,7 +1500,9 @@ public sealed class LocalInventoryService : IDisposable
         obj.TryGetProperty(prop, out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
 
     private static long ReadInt64(JsonElement obj, string prop) =>
-        obj.TryGetProperty(prop, out var p) && p.TryGetInt64(out var v) ? v : 0;
+        obj.TryGetProperty(prop, out var p) && p.ValueKind == JsonValueKind.Number
+            ? p.TryGetInt64(out var v) ? v : p.TryGetDecimal(out var d) ? (long)Math.Clamp(decimal.Truncate(d), long.MinValue, long.MaxValue) : 0
+            : 0;
 
     private void LoadCraftingRecipes()
     {

@@ -10,3 +10,7 @@ releases/
 # 本地运行态缓存与个人隐私配置
 config/
 玩家GID.txt
+
+# OpenWF local runtime and private bridge
+config-openwf/
+WfToolboxOpenWF.bridge.pluto

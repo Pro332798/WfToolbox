@@ -184,6 +184,7 @@ public class AccountMasteryService
 
     internal void CheckAutoRefresh(DateTime now)
     {
+        if (_settings.UseOpenWf) return;
         var gid = AccountGid;
         if (!_syncing && now >= _settings.ProfileRetryUtc && _refresh.Due(now, gid, WhisperAlertService.IsWarframeInForeground))
             _ = SyncFromOfficialApiAsync(gid);
@@ -191,6 +192,7 @@ public class AccountMasteryService
 
     public async Task<(bool Ok, string Message)> SyncFromOfficialApiAsync(string gidInput)
     {
+        if (_settings.UseOpenWf) return (false, "OpenWF 精通数据随本地库存自动同步，无需官方 GID。");
         var gid = (gidInput ?? "").Trim();
         if (!IsValidGid(gid))
         {
@@ -311,6 +313,7 @@ public class AccountMasteryService
     /// </summary>
     public bool UpdateFromInventoryElement(JsonElement invRoot)
     {
+        if (_settings.UseOpenWf) DisplayName = "OpenWF 本地玩家";
         if (!invRoot.TryGetProperty("XPInfo", out var xpArr) || xpArr.ValueKind != JsonValueKind.Array)
             return false;
 

@@ -16,6 +16,12 @@ public partial class MarketOrdersView
 
     internal async Task SyncTradeAsync(TradeStock? current, AppSettings settings, EeLogWatcherService log, Action<string> status)
     {
+        if (settings.UseOpenWf)
+        {
+            ResetTradeSync();
+            status("OpenWF 本地库存不用于自动登记官方市场成交，请手动管理挂单。");
+            return;
+        }
         bool SameAccount() => Connected && AccountName.Length > 0 && settings.InventorySyncEnabled &&
             settings.SyncMarketTrades && LocalAvatarLoadout.PlayerKey(AccountName)
                 .Equals(log.PlayerName, StringComparison.OrdinalIgnoreCase);

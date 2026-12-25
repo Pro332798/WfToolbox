@@ -1,0 +1,90 @@
+-- Read-only session bridge for WfToolbox. Install under OpenWF/Scripts/.
+-- The response contains the active session nonce. Never print or save it.
+-- Only use this bridge with a local SpaceNinjaServer and trusted local clients.
+
+local route = "/wftoolbox/session"
+if route == "/wftoolbox/session" then
+    error("Please start WfToolbox OpenWF; it loads this bridge with a private session route.")
+end
+
+local function json_string(value)
+    return '"' .. tostring(value or ""):gsub('[%z\1-\31\\"]', function(c)
+        if c == '"' then return '\\"' end
+        if c == '\\' then return '\\\\' end
+        return string.format("\\u%04x", string.byte(c))
+    end) .. '"'
+end
+
+local function read_session()
+    local host = owf_get_server_host()
+    local version = owf_get_build_version()
+    local account_id = ""
+    local nonce = ""
+
+    -- Rebuild only these two fields; inbox requests can add other parameters.
+    for key, value in owf_get_auth_query():gmatch("([^&=?]+)=([^&]*)") do
+        if key == "accountId" then account_id = value end
+        if key == "nonce" then nonce = value end
+    end
+
+    local ok, logged_in = pcall(function()
+        return gPlayerProfileMgr:IsLoggedIn()
+    end)
+    logged_in = ok and logged_in == true
+        and #account_id == 24 and account_id:match("^%x+$") ~= nil
+        and nonce:match("^%d+$") ~= nil
+        and tonumber(nonce) <= 9007199254740991
+
+    -- A remote game session must never be passed to the local server adapter.
+    local local_server = host == "127.0.0.1" or host == "localhost"
+        or host == "::1" or host == "[::1]"
+    logged_in = logged_in and local_server and owf_get_http_port() == 80
+
+    local auth_query = ""
+    if logged_in then
+        auth_query = "accountId=" .. account_id .. "&nonce=" .. nonce
+    else
+        account_id = ""
+    end
+
+    local fields = {
+        '"logged_in":' .. (logged_in and "true" or "false"),
+        '"account_id":' .. json_string(account_id),
+        '"auth_query":' .. json_string(auth_query),
+        '"build_version":' .. json_string(version),
+        '"server_host":' .. json_string(host),
+    }
+
+    -- These fields are optional: not every game version exposes mission data.
+    if logged_in then
+        local mission_ok, mission_json = pcall(function()
+            if IsNull(gGameRules) then return nil end
+            local mission = gGameRules:GetMission()
+            if mission == nil then return nil end
+            return '{"location":' .. json_string(mission.location)
+                .. ',"mission_type":' .. json_string(mission.missionType)
+                .. ',"hard_mode":' .. (gGameRules:IsPlayingHardGameModeMission() and "true" or "false")
+                .. '}'
+        end)
+        if mission_ok and mission_json then
+            fields[#fields + 1] = '"mission":' .. mission_json
+        end
+    end
+
+    return "{" .. table.concat(fields, ",") .. "}"
+end
+
+owf_register_dynamic_custom_route(route)
+repeat
+    while evt := owf_next_event() do
+        if evt.type == OWF_EVT_CUSTOM_ROUTE_REQUEST and evt.path == route then
+            local ok, content = pcall(read_session)
+            if not ok then
+                -- Do not forward engine errors: they may contain session data.
+                content = '{"logged_in":false,"account_id":"","auth_query":"","build_version":"","server_host":""}'
+            end
+            owf_dynamic_custom_route_response(evt.inst, "application/json", content)
+        end
+    end
+until not pcall(yield)
+owf_unregister_dynamic_custom_route(route)

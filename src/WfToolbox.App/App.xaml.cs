@@ -75,6 +75,8 @@ public partial class App : System.Windows.Application
         }
 
         _settings = AppPaths.LoadSettings();
+        _settings.UseOpenWf = true;
+        OpenWfUi.Install();
         // 并行预热本地大型 JSON 词库与市场目录，缩短主窗口首屏弹出时间
         var marketTask = Task.Run(() => new MarketService());
         var masteryTask = Task.Run(() => new AccountMasteryService(_settings));

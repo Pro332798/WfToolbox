@@ -149,6 +149,7 @@ public partial class WorldStateService
 
     internal IEnumerable<TaskLine> UpcomingHighValueArbitrations(DateTime now, int? hourLimit = null)
     {
+        if (_settings.UseOpenWf) yield break;
         const long secondsPerHour = 3600;
         long currentHour = new DateTimeOffset(now).ToUnixTimeSeconds() / secondsPerHour * secondsPerHour;
         long lastHour = hourLimit is int hours
@@ -362,18 +363,19 @@ public partial class WorldStateService
         }
         var incursions=Section(daily,"钢铁侵袭");
         var today = new DateTimeOffset(now.Date).ToUnixTimeSeconds();
-        if (_incursionDays.TryGetValue(today,out var nodes))
+        if (!_settings.UseOpenWf && _incursionDays.TryGetValue(today,out var nodes))
             foreach(var n in nodes.Split(','))
             {
                 var (_,_,mission)=ResolveNode(n);
                 incursions.Add(new(Place(n),mission,mission is "歼灭" or "捕获" or "破坏",n,"incursion",
                     Start:now.Date,End:now.Date.AddDays(1),Key:$"sp/{today}/{n}"));
             }
-        var arb=Section(daily,"高价值仲裁 · 未来 24 小时");
+        var arb=Section(daily,_settings.UseOpenWf ? "本地仲裁" : "高价值仲裁 · 未来 24 小时");
         long hour=new DateTimeOffset(now).ToUnixTimeSeconds()/3600*3600;
         arb.AddRange(UpcomingHighValueArbitrations(now, 24));
         if (!_incursionDays.ContainsKey(today)) incursions.Add(new("当前日期暂无社区排期"));
-        if (!_arbHours.ContainsKey(hour)) arb.Add(new("当前日期暂无社区排期"));
+        if (_settings.UseOpenWf) arb.Add(new("本地服务不提供未来仲裁排期，请以游戏内当前任务为准"));
+        else if (!_arbHours.ContainsKey(hour)) arb.Add(new("当前日期暂无社区排期"));
         Weekly = weekly;
         Recommended = daily.Select(section => section with { Rows = section.Name.StartsWith("高价值仲裁")
             ? section.Rows.OrderBy(r=>r.GuideOrder).ThenBy(r=>r.Start).ToList()

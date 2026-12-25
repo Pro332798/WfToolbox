@@ -11,10 +11,11 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>WfToolbox</AssemblyName>
     <RootNamespace>WfToolbox.App</RootNamespace>
-    <Version>1.1.0</Version>
-    <InformationalVersion>1.1.0</InformationalVersion>
+    <Version>1.1.0.1</Version>
+    <InformationalVersion>1.1.0.1-openwf</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Services/OpenWF/Bridge.pluto" LogicalName="WfToolbox.OpenWF.Bridge.pluto" />
     <InternalsVisibleTo Include="WfToolbox.Tests" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" GeneratePathProperty="true" />
     <Content Include="$(PkgMicrosoft_ML_OnnxRuntime)/LICENSE" Link="Assets/RivenOcr/ONNX-Runtime-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />

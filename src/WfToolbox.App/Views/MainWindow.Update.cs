@@ -13,9 +13,12 @@ public partial class MainWindow
 {
     private const string UpdateProxyBase = "https://wftoolbox-update.martin-portfolio-private-deployment.workers.dev/update.json";
     private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 65536 };
+    private static readonly HttpClient ForkHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
     private bool _checkingUpdate;
     private DispatcherTimer? _updatePollTimer;
     private (string Manifest, UpdatePackage Package)? _pendingUpdate;
+    private ForkRelease? _forkRelease;
 
     private async Task<string> FetchUpdateManifestAsync()
     {
@@ -44,6 +47,7 @@ public partial class MainWindow
 
     private async void VersionBadge_Click(object sender, RoutedEventArgs e)
     {
+        if (_settings.UseOpenWf && _forkRelease != null) { OpenForkRelease(_forkRelease); return; }
         if (_pendingUpdate is { } cached && !_checkingUpdate)
         {
             await PromptAndInstallUpdateAsync(cached.Manifest, cached.Package, manual: true);
@@ -91,6 +95,11 @@ public partial class MainWindow
 
     private async Task CheckUpdate(bool manual, bool silentBadgeOnly)
     {
+        if (_settings.UseOpenWf)
+        {
+            await CheckForkUpdateAsync(manual);
+            return;
+        }
         if (_checkingUpdate || !IsLoaded) return;
         _checkingUpdate = true;
         if (manual)
@@ -132,6 +141,45 @@ public partial class MainWindow
             CheckUpdateButton.IsEnabled = true;
             CheckUpdateButton.Content = "检查更新";
         }
+    }
+
+    private void OpenForkRelease(ForkRelease release)
+    {
+        try { Process.Start(new ProcessStartInfo(release.Page.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) { System.Windows.MessageBox.Show(this, ex.Message, "无法打开更新页面"); }
+    }
+
+    private async Task CheckForkUpdateAsync(bool manual)
+    {
+        if (_checkingUpdate || !IsLoaded) return;
+        _checkingUpdate = true;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, ForkUpdateService.ApiUrl);
+            request.Headers.UserAgent.ParseAdd("WfToolbox-OpenWF/" + ForkUpdateService.Current);
+            using var response = await ForkHttp.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            var release = ForkUpdateService.Latest(await response.Content.ReadAsStringAsync());
+            if (release == null || release.Version <= ForkUpdateService.Current)
+            {
+                if (manual) System.Windows.MessageBox.Show(this, release == null
+                    ? "你的仓库尚无可下载的 OpenWF 发行版。"
+                    : $"已是最新 OpenWF 版 v{ForkUpdateService.Current}。", "检查你的仓库更新");
+                return;
+            }
+            _forkRelease = release;
+            HighlightVersionBadge(release.Version.ToString());
+            VersionBadgeButton.ToolTip = "发现你的 fork 发布的新 OpenWF 版，点击查看发行页并下载。";
+            if (manual && System.Windows.MessageBox.Show(this,
+                $"发现 OpenWF v{release.Version}（当前 v{ForkUpdateService.Current}）。\n\n{release.Notes}\n\n是否打开你的仓库发行页下载？",
+                "WfToolbox OpenWF 更新", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                OpenForkRelease(release);
+        }
+        catch (Exception ex)
+        {
+            if (manual) System.Windows.MessageBox.Show(this, "无法检查你的仓库更新：" + ex.Message, "OpenWF 更新");
+        }
+        finally { _checkingUpdate = false; }
     }
 
     private async Task PromptAndInstallUpdateAsync(string manifest, UpdatePackage package, bool manual, bool alreadyLocked = false)

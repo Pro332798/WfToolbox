@@ -15,14 +15,17 @@ public class InventoryTradeTests
     private static TradeStock Stock(int time, int balance, long count) =>
         new(DateTimeOffset.UnixEpoch.AddSeconds(time), balance, new() { [new("part")] = count });
 
-    [Fact]
-    public void OnlyFreshCompleteLiveInventoryCanTriggerTradeSync()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OnlyFreshCompleteLiveInventoryCanTriggerTradeSync(bool openwf)
     {
         var dir = Directory.CreateTempSubdirectory("wf-trade-");
         try
         {
             var settings = AppSettings.CreateDefault();
             settings.InventorySyncEnabled = settings.SyncMarketTrades = true;
+            settings.UseOpenWf = openwf;
             var market = new MarketService();
             var part = market.FindBySlug("lex_prime_barrel")!;
             using var inventory = new LocalInventoryService(settings, market, new AccountMasteryService(settings),
@@ -43,7 +46,8 @@ public class InventoryTradeTests
             inventory.ApplyInventoryJson(Snapshot(Id(now)), DateTime.UtcNow, "test", true);
             Assert.Equal(4, events.Count);
             Assert.All(events.Take(3), item => Assert.Null(item));
-            Assert.Equal(10, events.Last()!.Counts[new(part.Slug)]);
+            if (openwf) Assert.Null(events.Last());
+            else Assert.Equal(10, events.Last()!.Counts[new(part.Slug)]);
         }
         finally { dir.Delete(true); }
     }

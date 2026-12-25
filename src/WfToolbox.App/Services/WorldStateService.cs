@@ -19,6 +19,7 @@ public class CycleStatusItem : INotifyPropertyChanged
     {
         get
         {
+            if (ExpiryUtc == default) return "等待本地数据";
             var left = ExpiryUtc - DateTime.UtcNow;
             if (left <= TimeSpan.Zero) return "切换中";
             return left.TotalHours >= 1 ? $"{(int)left.TotalHours}:{left.Minutes:D2}:{left.Seconds:D2}" : $"{left.Minutes:D2}:{left.Seconds:D2}";
@@ -31,6 +32,7 @@ public class CycleStatusItem : INotifyPropertyChanged
     {
         get
         {
+            if (ExpiryUtc == default) return "等待本地数据";
             var rem = ExpiryUtc - DateTime.UtcNow;
             if (rem <= TimeSpan.Zero) return "切换中";
             return rem.TotalHours >= 1
@@ -166,7 +168,9 @@ public partial class WorldStateService : IDisposable
         _settings = settings;
         _lastArbitrationHour = _arbHours.Keys.DefaultIfEmpty().Max();
         LoadZhWorldDict();
-        ComputeDeterministicCycles(null);
+        if (!_settings.UseOpenWf) ComputeDeterministicCycles(null);
+        else Cycles = new[] { "夜灵平野", "奥布山谷", "魔胎之境", "双衍王境" }
+            .Select(zone => new CycleStatusItem { Zone = zone, StateName = "等待本地数据", StateIcon = "…" }).ToList();
     }
 
     private static HttpClient CreateClient()
@@ -226,6 +230,14 @@ public partial class WorldStateService : IDisposable
         if (Interlocked.Exchange(ref _refreshing, 1) != 0) return;
         try
         {
+            if (_settings.UseOpenWf)
+            {
+                string local = await OpenWfDataSource.Shared.ReadWorldStateAsync();
+                ParseOfficialWorldState(local);
+                LastUpdated = DateTime.Now;
+                Updated?.Invoke();
+                return;
+            }
             var wsTask = Http.GetStringAsync("https://api.warframe.com/cdn/worldState.php");
             var invasionTask = TryGetInvasionsAsync();
             string? hubBountyJson = null;
@@ -242,7 +254,7 @@ public partial class WorldStateService : IDisposable
         }
         catch
         {
-            ComputeDeterministicCycles(null);
+            if (!_settings.UseOpenWf) ComputeDeterministicCycles(null);
             Updated?.Invoke();
         }
         finally { Volatile.Write(ref _refreshing, 0); }

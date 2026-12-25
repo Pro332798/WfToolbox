@@ -1643,7 +1643,7 @@
                                         <Border Style="{StaticResource CardBox}" Margin="0,0,0,10">
                                             <StackPanel>
                                                 <CheckBox x:Name="InventoryMasterSwitch" Checked="InventoryMaster_Changed" Unchecked="InventoryMaster_Changed" Content="启用个人库存实时同步" FontWeight="SemiBold" FontSize="15" Foreground="{StaticResource TextPrimary}"/>
-                                                <TextBlock Text="AlecaFrame 每次写入新库存后，工具箱会自动读取。点击单次同步会立即启动已安装的 AlecaFrame，已运行时直接等待。请等它启动后再进出地图。工具箱只读监听本地库存文件，同步或取消后均保持 AlecaFrame 运行。也可重读缓存或手动导入快照。"
+                                                <TextBlock Text="登录 OpenWF 后自动读取本地库存，每 10 秒刷新。无需 AlecaFrame；游戏关闭时可查看上次缓存。"
                                                            Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,10"/>
 
                                                 <TextBlock x:Name="InvConnectionInfo" Text="最近校准：暂无记录" Foreground="{StaticResource AccentCyan}" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -1677,7 +1677,7 @@
                                 <Border Style="{StaticResource CardBox}" VerticalAlignment="Top">
                                     <StackPanel>
                                         <TextBlock Text="同步游戏账号精通档案" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                        <TextBlock Text="保存有效 GID 后，启动约 10 秒自动同步一次。此后仅在游戏位于前台时每 30 分钟更新，官网缓存或限流期间会延后。"
+                                        <TextBlock Text="精通进度、装备经验与段位随 OpenWF 本地库存自动刷新，无需官方 GID。"
                                                    Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                         <WrapPanel>
                                             <TextBox x:Name="GidInputBox" Width="178" Style="{StaticResource DarkInput}" FontSize="11.5" Padding="8,4" ToolTip="24 位账号 GID (AccountId)"/>
@@ -1706,7 +1706,7 @@
                                     <Border Style="{StaticResource CardBox}" Margin="0,0,0,10">
                                         <StackPanel>
                                             <CheckBox x:Name="ChkRelicAutoOverlay" Content="开核桃选奖自动浮窗" FontWeight="SemiBold" Checked="SettingChk_Changed" Unchecked="SettingChk_Changed"/>
-                                            <TextBlock Text="裂隙选奖时自动识别候选部件，同屏显示白金报价、杜卡德价值、当前持有库存及「差 1 件凑齐整套」提示。" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                                            <TextBlock Text="裂隙选奖时自动识别候选部件，显示公开市场参考报价、杜卡德金币价值和 OpenWF 本地持有量。参考报价与本地经济独立。" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,6,0,10"/>
                                             <Button Content="预览核桃 4 格浮窗" HorizontalAlignment="Left" Style="{StaticResource ActionBtn}" Click="PreviewRelicOverlay_Click"/>
                                         </StackPanel>
                                     </Border>

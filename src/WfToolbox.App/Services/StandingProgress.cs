@@ -62,8 +62,8 @@ public sealed record StandingSnapshot(DateTime ReadUtc, Dictionary<string, Stand
 
         var daily = new Dictionary<string, int>();
         foreach (var target in Targets)
-            if (target.DailyField is { } field && Number(root, field) is >= 0 and int remaining)
-                daily[target.Tag] = remaining;
+            if (target.DailyField is { } field && Number(root, field) is int remaining)
+                daily[target.Tag] = Math.Max(0, remaining);
 
         var colony = Prop(root, "NokkoColony");
         int? mushrooms = Prop(colony, "JournalEntries").ValueKind == JsonValueKind.Array

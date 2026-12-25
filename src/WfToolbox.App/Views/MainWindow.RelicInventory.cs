@@ -1488,6 +1488,7 @@ public partial class MainWindow
 
     private bool CheckAlecaInstallation()
     {
+        if (_settings.UseOpenWf) return true;
         if (AlecaClient.IsInstalled()) return true;
         new AlecaNoticeWindow { Owner = this }.ShowDialog();
         if (IsVisible && WindowState != WindowState.Minimized) Activate();

@@ -154,6 +154,8 @@ public partial class MainWindow : Window
         _mastery = mastery;
         _inventory = inventory;
         TradeSyncSwitch.IsChecked = settings.SyncMarketTrades;
+        TradeSyncSwitch.IsEnabled = !settings.UseOpenWf;
+        if (settings.UseOpenWf) TradeSyncSwitch.ToolTip = "OpenWF 本地库存与官方市场不互通，成交请手动登记。";
         inventory.TradeStockChanged += stock => Dispatcher.InvokeAsync(() =>
             OrderManager.SyncTradeAsync(stock, settings, logWatcher, message => TradeSyncStatus.Text = message));
         _priceSnapshot = new WfmPriceSnapshotService(market);
@@ -1148,6 +1150,7 @@ public partial class MainWindow : Window
 
     private async void SyncGidBtn_Click(object sender, RoutedEventArgs e)
     {
+        if (_settings.UseOpenWf) { await _inventory.SyncOpenWfAsync(); return; }
         if (!AccountMasteryService.IsValidGid(GidInputBox.Text))
         {
             var guide = new MasteryGidWindow { Owner=this };

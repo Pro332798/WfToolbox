@@ -56,6 +56,7 @@ public class ReservedInventoryStore
 
 public class AppSettings
 {
+    public bool UseOpenWf { get; set; }
     public int NotificationVolume { get; set; } = 100;
     public bool NotifyFissure { get; set; } = true;
     public bool NotifyBounty { get; set; } = true;
@@ -190,7 +191,7 @@ public static class AppPaths
     public static string DataDir => Path.Combine(AssetsDir, "data");
     public static string AhkDir => Path.Combine(AssetsDir, "ahk");
     public static string HudTemplatesDir => Path.Combine(AssetsDir, "hud_templates");
-    public static string ConfigDir => Path.Combine(WorkspaceRoot, "config");
+    public static string ConfigDir => Path.Combine(WorkspaceRoot, "config-openwf");
     public static string SettingsFile => Path.Combine(ConfigDir, "settings.json");
     public static string DefaultGidProfileFile =>
         File.Exists(Path.Combine(ConfigDir, "玩家GID.txt"))
@@ -204,7 +205,7 @@ public static class AppPaths
         get
         {
             var v = typeof(AppSettings).Assembly.GetName().Version;
-            return v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "v0.2.0";
+            return v != null ? "v" + v.ToString(v.Revision > 0 ? 4 : 3) : "v0.2.0";
         }
     }
 
