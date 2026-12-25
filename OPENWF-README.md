@@ -1,4 +1,4 @@
-# WfToolbox 1.1.0.1 OpenWF 版
+# WfToolbox 1.1.0.2 OpenWF 版
 
 源码与发行版：https://github.com/Pro332798/WfToolbox
 
@@ -26,7 +26,7 @@
 
 ## 检查本 fork 的更新
 
-程序启动后、运行中每 30 分钟，以及点击“检查更新”时，读取本仓库 GitHub Releases。只识别 `openwf-v` 开头的正式发行版，且必须包含对应的 `WfToolbox-OpenWF-v版本号-win-x64.zip`。普通上游发行版、草稿和预发行版不进入此更新渠道。
+程序启动后、运行中每 30 分钟，以及点击“检查更新”时，读取本仓库 GitHub Releases。只识别 `openwf-v` 开头的正式发行版，且必须包含对应的 `WfToolbox-OpenWF-v版本号-win-x64.zip`。普通上游发行版、草稿和预发行版不进入此更新渠道。API 被限流或不可访问时，自动读取本仓库的静态 openwf-release.json；备用源使用相同的发行页与包名校验。
 
 发现新版后版本标记会提示，点击可打开本 fork 的发行页下载。此渠道提供更新通知和手动下载；原程序的签名验证和安装器保持原样，不将未签名的 fork 包传入一键安装流程。
 
@@ -41,11 +41,11 @@ dotnet test WfToolbox.sln -c Release
 dotnet publish src/WfToolbox.App/WfToolbox.App.csproj -c Release -r win-x64 --self-contained true -o openwf_publish
 Copy-Item OPENWF-README.md,LICENSE,THIRD_PARTY_NOTICES.md openwf_publish/
 Copy-Item openwf_publish/WfToolbox.exe openwf_publish/WfToolbox-OpenWF.exe
-./scripts/package.ps1 openwf_publish WfToolbox-OpenWF-v1.1.0.1-win-x64.zip
+./scripts/package.ps1 openwf_publish WfToolbox-OpenWF-v1.1.0.2-win-x64.zip
 ```
 
-后续发布先递增项目文件中的四段 `Version` 和 `InformationalVersion`。将版本修改推送到本 fork 的 `main`，或推送匹配的 `openwf-v版本号` 标签，会触发 `.github/workflows/openwf-release.yml`，执行测试、构建独立运行包并发布 ZIP 和 SHA-256 校验文件。也可在 Actions 手动运行。已发布的版本不允许覆盖，需递增版本号。仓库必须启用 Actions。
+后续发布先递增项目文件中的四段 `Version` 和 `InformationalVersion`。将版本修改推送到本 fork 的 `main`，或推送匹配的 `openwf-v版本号` 标签，会触发 `.github/workflows/openwf-release.yml`，执行测试、构建独立运行包并发布 ZIP 和 SHA-256 校验文件。发布成功后自动更新静态发行索引。也可在 Actions 手动运行。已发布的版本不允许覆盖，需递增版本号。仓库必须启用 Actions。
 
-本次本机测试 329 项通过，覆盖本地会话隔离、响应异常、游戏版本请求、小数余额、声望兼容、官方成交隔离和 fork 发行版筛选。之前 1.0.8 适配已验证本机真实库存、精通和世界状态；新版游戏内 OCR 场景及官方市场交易需另行验收。
+本次本机测试 334 项通过，覆盖本地会话隔离、响应异常、游戏版本请求、小数余额、声望兼容、官方成交隔离和 fork 发行版筛选。之前 1.0.8 适配已验证本机真实库存、精通和世界状态；新版游戏内 OCR 场景及官方市场交易需另行验收。
 
 按原项目 GPL-3.0 分发。许可证和第三方说明见 `LICENSE`、`THIRD_PARTY_NOTICES.md`。

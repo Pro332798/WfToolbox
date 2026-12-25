@@ -1,0 +1,14 @@
+[
+  {
+    "tag_name": "openwf-v1.1.0.1",
+    "draft": false,
+    "prerelease": false,
+    "html_url": "https://github.com/Pro332798/WfToolbox/releases/tag/openwf-v1.1.0.1",
+    "body": "OpenWF 本地库存、精通和世界状态接入；保留原版市场功能。此包从本 fork 的发行页手动下载，应用自动提示新版。",
+    "assets": [
+      {
+        "name": "WfToolbox-OpenWF-v1.1.0.1-win-x64.zip"
+      }
+    ]
+  }
+]

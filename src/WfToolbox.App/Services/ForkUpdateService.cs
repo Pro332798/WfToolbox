@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Net.Http;
 
 namespace WfToolbox.App.Services;
 
@@ -10,7 +11,27 @@ internal static class ForkUpdateService
     internal const string Repository = "Pro332798/WfToolbox";
     internal const string TagPrefix = "openwf-v";
     internal const string ApiUrl = "https://api.github.com/repos/" + Repository + "/releases?per_page=100";
+    internal const string FallbackUrl = "https://raw.githubusercontent.com/" + Repository + "/main/openwf-release.json";
     internal static Version Current => typeof(ForkUpdateService).Assembly.GetName().Version!;
+
+    internal static async Task<ForkRelease?> FetchLatestAsync(HttpClient http)
+    {
+        async Task<ForkRelease?> Read(string url)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.UserAgent.ParseAdd("WfToolbox-OpenWF/" + Current);
+            using var response = await http.SendAsync(request);
+            response.EnsureSuccessStatusCode();
+            return Latest(await response.Content.ReadAsStringAsync());
+        }
+        try { return await Read(ApiUrl); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            // The published index is refreshed only after a successful fork release.
+            // It uses exactly the same release/page/asset validation as the API response.
+            return await Read(FallbackUrl);
+        }
+    }
 
     internal static ForkRelease? Latest(string json)
     {

@@ -155,11 +155,7 @@ public partial class MainWindow
         _checkingUpdate = true;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, ForkUpdateService.ApiUrl);
-            request.Headers.UserAgent.ParseAdd("WfToolbox-OpenWF/" + ForkUpdateService.Current);
-            using var response = await ForkHttp.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-            var release = ForkUpdateService.Latest(await response.Content.ReadAsStringAsync());
+            var release = await ForkUpdateService.FetchLatestAsync(ForkHttp);
             if (release == null || release.Version <= ForkUpdateService.Current)
             {
                 if (manual) System.Windows.MessageBox.Show(this, release == null
