@@ -44,7 +44,7 @@ Copy-Item openwf_publish/WfToolbox.exe openwf_publish/WfToolbox-OpenWF.exe
 ./scripts/package.ps1 openwf_publish WfToolbox-OpenWF-v1.1.0.2-win-x64.zip
 ```
 
-后续发布先递增项目文件中的四段 `Version` 和 `InformationalVersion`。将版本修改推送到本 fork 的 `main`，或推送匹配的 `openwf-v版本号` 标签，会触发 `.github/workflows/openwf-release.yml`，执行测试、构建独立运行包并发布 ZIP 和 SHA-256 校验文件。发布成功后自动更新静态发行索引。也可在 Actions 手动运行。已发布的版本不允许覆盖，需递增版本号。仓库必须启用 Actions。
+后续发布先递增项目文件中的四段 `Version` 和 `InformationalVersion`。将版本修改推送到本 fork 的 `main`，或推送匹配的 `openwf-v版本号` 标签，会触发 `.github/workflows/openwf-release.yml`，执行测试、构建独立运行包并发布 ZIP 和 SHA-256 校验文件。静态发行索引的自动维护工作流模板位于 docs/openwf-release-workflow.yml，启用时将其内容同步至 .github/workflows/openwf-release.yml。当前工作流发布完成后，静态索引需手动更新为已发布版本；主 API 检查不受影响。也可在 Actions 手动运行。已发布的版本不允许覆盖，需递增版本号。仓库必须启用 Actions。
 
 本次本机测试 334 项通过，覆盖本地会话隔离、响应异常、游戏版本请求、小数余额、声望兼容、官方成交隔离和 fork 发行版筛选。之前 1.0.8 适配已验证本机真实库存、精通和世界状态；新版游戏内 OCR 场景及官方市场交易需另行验收。
 
